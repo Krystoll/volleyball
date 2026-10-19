@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'role'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -29,4 +29,20 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+
+
+    // Связь «один пользователь, много броней»
+    public function bookings()
+    {
+        return $this->hasMany(Booking::class);
+    }
+
+
+    // Проверка роли: $user->hasRole('admin', 'manager')
+    public function hasRole(string ...$roles): bool
+    {
+        return in_array($this->role, $roles); // in_array: есть ли значение в массиве
+    }
+
 }
