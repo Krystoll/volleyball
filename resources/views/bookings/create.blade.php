@@ -4,7 +4,7 @@
 
 <h2>{{ $editing ? 'Изменить бронирование' : 'Оформить бронирование' }}</h2>
 
-<form method="POST" style="max-width:500px"
+<form method="POST" class="page-form"
       action="{{ $editing ? route('bookings.update', $booking) : route('bookings.store') }}">
     @csrf
     @if($editing) @method('PUT') @endif

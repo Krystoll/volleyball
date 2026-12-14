@@ -5,6 +5,7 @@
     <h2>Типы площадок</h2>
     <a href="{{ route('types.create') }}" class="btn btn-primary">Добавить</a>
 </div>
+<div class="table-responsive">
 <table class="table">
     <tr><th>Название</th><th>Площадок</th><th></th></tr>
     @foreach($types as $type)
@@ -23,4 +24,5 @@
     </tr>
     @endforeach
 </table>
+</div>
 @endsection

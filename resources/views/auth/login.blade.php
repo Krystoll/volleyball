@@ -2,7 +2,7 @@
 @extends('layouts.app')
 @section('content')
 <h2>Вход</h2>
-<form method="POST" action="{{ route('login') }}" style="max-width:400px">
+<form method="POST" action="{{ route('login') }}" class="page-form">
     @csrf
     <div class="mb-3"><label>Email</label>
         <input type="email" name="email" value="{{ old('email') }}" class="form-control"></div>

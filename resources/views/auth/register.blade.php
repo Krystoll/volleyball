@@ -2,7 +2,7 @@
 @extends('layouts.app')
 @section('content')
 <h2>Регистрация</h2>
-<form method="POST" action="{{ route('register') }}" style="max-width:400px">
+<form method="POST" action="{{ route('register') }}" class="page-form">
     @csrf
     <div class="mb-3"><label>Имя</label>
         <input name="name" value="{{ old('name') }}" class="form-control"></div>

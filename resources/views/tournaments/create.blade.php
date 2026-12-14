@@ -3,7 +3,7 @@
 @section('content')
 <h1 class="h2">Создать турнир</h1>
 
-<form method="POST" action="{{ route('tournaments.store') }}" style="max-width: 500px">
+<form method="POST" action="{{ route('tournaments.store') }}" class="page-form">
     @csrf
     <div class="mb-3">
         <label for="tournament-name" class="form-label">Название</label>

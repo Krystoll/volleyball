@@ -2,7 +2,7 @@
 @extends('layouts.app')
 @section('content')
 <h2>{{ $type->exists ? 'Редактирование типа' : 'Новый тип' }}</h2>
-<form method="POST" style="max-width:400px"
+<form method="POST" class="page-form"
       action="{{ $type->exists ? route('types.update', $type) : route('types.store') }}">
     @csrf
     @if($type->exists) @method('PUT') @endif

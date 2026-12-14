@@ -2,7 +2,7 @@
 @extends('layouts.app')
 @section('content')
 <h2>{{ $court->exists ? 'Редактирование площадки' : 'Новая площадка' }}</h2>
-<form method="POST" style="max-width:500px"
+<form method="POST" class="page-form"
       action="{{ $court->exists ? route('courts.update', $court) : route('courts.store') }}">
     @csrf
     @if($court->exists) @method('PUT') @endif
