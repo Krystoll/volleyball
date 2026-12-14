@@ -33,6 +33,10 @@
     <div class="mb-3"><label>Комментарий</label>
         <textarea name="comment" class="form-control">{{ old('comment', $editing ? $booking->comment : '') }}</textarea></div>
 
+    @if($editing && $booking->open_places)
+        <p>Если изменить площадку, время или число игроков в компании, набор закроется и записи участников будут отменены.</p>
+    @endif
+
     <button class="btn btn-success">Отправить заявку</button>
 </form>
 @endsection

@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @section('content')
 <h2>Бронирования</h2>
+<div class="table-responsive">
 <table class="table align-middle">
     <tr><th>Площадка</th><th>Клиент</th><th>Период</th><th>Игроков</th><th>Сумма</th><th>Статус</th><th></th></tr>
     @foreach($bookings as $b)
@@ -25,6 +26,16 @@
             @endif
         </td>
         <td class="d-flex gap-2">
+            @if($b->user_id === auth()->id() && $b->status === 'confirmed' && $b->start_at->isFuture() && $b->court->is_active && $b->court->max_players > $b->players_count)
+                <form method="POST" action="{{ route('open-games.open', $b) }}">
+                    @csrf @method('PUT')
+                    <label for="open_places_{{ $b->id }}">Мест для набора</label>
+                    <input id="open_places_{{ $b->id }}" type="number" name="open_places" min="1"
+                           max="{{ $b->court->max_players - $b->players_count }}"
+                           value="{{ $b->open_places ?: 1 }}" required>
+                    <button type="submit">{{ $b->open_places ? 'Изменить набор' : 'Открыть набор' }}</button>
+                </form>
+            @endif
             <a href="{{ route('bookings.edit', $b) }}" class="btn btn-sm btn-warning">Изменить</a>
             <form method="POST" action="{{ route('bookings.destroy', $b) }}" onsubmit="return confirm('Удалить?')">
                 @csrf @method('DELETE')
@@ -34,5 +45,6 @@
     </tr>
     @endforeach
 </table>
+</div>
 {{ $bookings->links() }}
 @endsection

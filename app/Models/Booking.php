@@ -22,6 +22,17 @@ class Booking extends Model
         'cancelled' => 'Отменено',
     ];
 
+    public function participants()
+    {
+        return $this->belongsToMany(User::class, 'booking_participants');
+    }
+
+    public function closeRecruitment(): void
+    {
+        $this->participants()->detach();
+        $this->open_places = 0;
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

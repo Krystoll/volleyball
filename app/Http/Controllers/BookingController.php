@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Court;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class BookingController extends Controller
@@ -59,14 +60,20 @@ class BookingController extends Controller
     {
         $this->authorizeBooking($booking);
 
-        $data = $this->validatedData($request, $booking);
+        DB::transaction(function () use ($request, $booking) {
+            $booking = Booking::lockForUpdate()->findOrFail($booking->id);
+            $booking->fill($this->validatedData($request, $booking));
 
-        // Если клиент поменял бронь, она снова требует подтверждения
-        if (auth()->user()->role === 'client') {
-            $data['status'] = 'pending';
-        }
+            if ($booking->isDirty(['court_id', 'start_at', 'end_at', 'players_count'])) {
+                $booking->closeRecruitment();
+            }
 
-        $booking->update($data);
+            if (auth()->user()->role === 'client') {
+                $booking->status = 'pending';
+            }
+
+            $booking->save();
+        }, 3);
 
         return redirect()->route('bookings.index')->with('success', 'Бронирование обновлено');
     }
@@ -86,7 +93,13 @@ class BookingController extends Controller
         $data = $request->validate([
             'status' => 'required|in:pending,confirmed,cancelled',
         ]);
-        $booking->update($data);
+        DB::transaction(function () use ($booking, $data) {
+            $booking = Booking::lockForUpdate()->findOrFail($booking->id);
+            if ($data['status'] === 'cancelled') {
+                $booking->closeRecruitment();
+            }
+            $booking->fill($data)->save();
+        }, 3);
 
         return back()->with('success', 'Статус изменён');
     }
