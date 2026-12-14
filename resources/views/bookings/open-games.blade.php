@@ -8,7 +8,7 @@
         $capacity = min($game->open_places, $game->court->max_players - $game->players_count);
         $remaining = max(0, $capacity - $game->participants_count);
     @endphp
-    <section>
+    <section class="game-row">
         <h2>{{ $game->court->name }}</h2>
         <p>{{ $game->start_at->format('d.m.Y H:i') }} — {{ $game->end_at->format('d.m.Y H:i') }}</p>
         <p>Свободных мест: {{ $remaining }}</p>
@@ -26,7 +26,6 @@
             </form>
         @endif
     </section>
-    <hr>
 @empty
     <p>Сейчас открытых игр нет.</p>
 @endforelse

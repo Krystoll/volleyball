@@ -5,6 +5,7 @@
     <h2>Площадки</h2>
     <a href="{{ route('courts.create') }}" class="btn btn-primary">Добавить</a>
 </div>
+<div class="table-responsive">
 <table class="table">
     <tr><th>Название</th><th>Тип</th><th>Игроков</th><th>Цена/час</th><th>Активна</th><th></th></tr>
     @foreach($courts as $court)
@@ -26,5 +27,6 @@
     </tr>
     @endforeach
 </table>
+</div>
 {{ $courts->links() }}
 @endsection

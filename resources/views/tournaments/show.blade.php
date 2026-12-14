@@ -4,7 +4,7 @@
 <h1 class="h2 text-break">{{ $tournament->name }}</h1>
 <p><time datetime="{{ $tournament->date->toDateString() }}">{{ $tournament->date->format('d.m.Y') }}</time></p>
 
-<section class="mb-4">
+<section class="detail-section mb-4">
     <h2 class="h4">Команды ({{ $tournament->teams->count() }} / {{ $tournament->max_teams }})</h2>
     @if($tournament->teams->isNotEmpty())
         <ul>
@@ -45,7 +45,7 @@
     @endif
 </section>
 
-<section class="mb-4">
+<section class="detail-section mb-4">
     <h2 class="h4">Расписание и результаты</h2>
     <div class="table-responsive" tabindex="0" role="region" aria-label="Расписание и результаты">
         <table class="table align-middle mb-0">
@@ -89,7 +89,7 @@
 </section>
 
 @if($canManage)
-    <section>
+    <section class="detail-section">
         <h2 class="h4">Добавить матч</h2>
         @if($tournament->teams->count() < 2)
             <p>Для матча нужны две зарегистрированные команды.</p>
