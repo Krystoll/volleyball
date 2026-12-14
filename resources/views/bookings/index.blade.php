@@ -10,7 +10,14 @@
         <td>{{ $b->user->name }}</td>
         <td>{{ $b->start_at->format('d.m.Y H:i') }} – {{ $b->end_at->format('H:i') }}</td>
         <td>{{ $b->players_count }}</td>
-        <td>{{ $b->total_price }} ₽</td>
+        <td>
+            {{ $b->total_price }} ₽
+            @if($b->balls_count)
+                @php $ballTotal = round($b->balls_count * $b->ball_unit_price, 2); @endphp
+                <br><small>Площадка: {{ number_format($b->total_price - $ballTotal, 2, ',', ' ') }} ₽</small>
+                <br><small>Мячи ({{ $b->balls_count }}): {{ number_format($ballTotal, 2, ',', ' ') }} ₽</small>
+            @endif
+        </td>
         <td>
             @if(auth()->user()->hasRole('admin', 'manager'))
                 <form method="POST" action="{{ route('bookings.status', $b) }}">
