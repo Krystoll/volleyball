@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Court;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -36,9 +37,13 @@ class BookingController extends Controller
     // Сохранение новой брони
     public function store(Request $request)
     {
-        DB::transaction(function () use ($request) {
-            $data = $this->validatedData($request);
-            Booking::create($data + ['user_id' => auth()->id()]);
+        $data = $this->validatedData($request);
+
+        DB::transaction(function () use ($request, $data) {
+            Booking::create($this->withPrice($data) + [
+                'user_id' => auth()->id(),
+                'referee_status' => $request->boolean('needs_referee') ? 'pending' : null,
+            ]);
         }, 3);
 
         return redirect()->route('bookings.index')->with('success', 'Заявка отправлена, ждите подтверждения');
@@ -61,16 +66,26 @@ class BookingController extends Controller
     {
         $this->authorizeBooking($booking);
 
-        DB::transaction(function () use ($request, $booking) {
+        $data = $this->validatedData($request);
+
+        DB::transaction(function () use ($request, $booking, $data) {
             $booking = Booking::lockForUpdate()->findOrFail($booking->id);
-            $booking->fill($this->validatedData($request, $booking));
+            $booking->fill($this->withPrice($data, $booking));
+
+            if (auth()->user()->role === 'client' && $booking->isDirty()) {
+                $booking->status = 'pending';
+            }
 
             if ($booking->isDirty(['court_id', 'start_at', 'end_at', 'players_count'])) {
                 $booking->closeRecruitment();
             }
 
-            if (auth()->user()->role === 'client') {
-                $booking->status = 'pending';
+            if (! $request->boolean('needs_referee', $booking->referee_status !== null)) {
+                $booking->referee_status = null;
+                $booking->referee_name = null;
+            } elseif ($booking->referee_status === null || $booking->isDirty(['court_id', 'start_at', 'end_at'])) {
+                $booking->referee_status = 'pending';
+                $booking->referee_name = null;
             }
 
             $booking->save();
@@ -96,9 +111,10 @@ class BookingController extends Controller
         ]);
         DB::transaction(function () use ($booking, $data) {
             $booking = Booking::lockForUpdate()->findOrFail($booking->id);
+
             if ($booking->status === 'cancelled' && $data['status'] !== 'cancelled') {
                 $court = Court::lockForUpdate()->findOrFail($booking->court_id);
-                $this->checkSlot($court, $booking->start_at, $booking->end_at, $booking->balls_count, $booking->id);
+                $this->checkSlot($court, $booking->start_at, $booking->end_at, $booking->balls_count, $booking->id, 'status');
             }
 
             if ($data['status'] === 'cancelled') {
@@ -110,10 +126,32 @@ class BookingController extends Controller
         return back()->with('success', 'Статус изменён');
     }
 
-    // ==========================================
-    // ВСЯ ЛОГИКА ПРОВЕРКИ (вызывается из store и update)
-    // ==========================================
-    private function validatedData(Request $request, ?Booking $current = null): array
+    public function updateReferee(Request $request, Booking $booking): RedirectResponse
+    {
+        $data = $request->validate([
+            'referee_status' => 'required|in:assigned,unavailable',
+            'referee_name' => 'required_if:referee_status,assigned|nullable|string|max:255',
+        ], [
+            'referee_name.required_if' => 'Укажите имя назначенного судьи.',
+        ]);
+
+        DB::transaction(function () use ($booking, $data) {
+            $booking = Booking::lockForUpdate()->findOrFail($booking->id);
+
+            if ($booking->referee_status === null) {
+                throw ValidationException::withMessages(['referee_status' => 'Для этой брони судья не запрошен.']);
+            }
+
+            $booking->update([
+                'referee_status' => $data['referee_status'],
+                'referee_name' => $data['referee_status'] === 'assigned' ? $data['referee_name'] : null,
+            ]);
+        }, 3);
+
+        return back()->with('success', 'Статус заявки на судью изменён');
+    }
+
+    private function validatedData(Request $request): array
     {
         $data = $request->validate([
             'court_id' => 'required|exists:courts,id',
@@ -122,14 +160,22 @@ class BookingController extends Controller
             'players_count' => 'required|integer|min:2',
             'balls_count' => 'sometimes|required|integer|min:0|max:1000',
             'comment' => 'nullable|string|max:500',
+            'needs_referee' => 'sometimes|boolean',
         ]);
+        unset($data['needs_referee']);
 
+        return $data;
+    }
+
+    private function withPrice(array $data, ?Booking $current = null): array
+    {
+        // Брони и матчи блокируют одну и ту же площадку до сохранения.
         $court = Court::lockForUpdate()->findOrFail($data['court_id']);
         $start = Carbon::parse($data['start_at']);
         $end = Carbon::parse($data['end_at']);
 
         // 1. Проверка: площадка активна?
-        if (!$court->is_active) {
+        if (! $court->is_active) {
             throw ValidationException::withMessages(['court_id' => 'Эта площадка сейчас недоступна']);
         }
 
@@ -158,7 +204,7 @@ class BookingController extends Controller
         return $data;
     }
 
-    private function checkSlot(Court $court, Carbon $start, Carbon $end, int $ballsCount, ?int $ignoreId): void
+    private function checkSlot(Court $court, Carbon $start, Carbon $end, int $ballsCount, ?int $ignoreId, string $conflictField = 'start_at'): void
     {
         $overlapping = Booking::overlapping($court->id, $start, $end, $ignoreId);
         $availableBalls = max(0, $court->balls_stock - (clone $overlapping)->sum('balls_count'));
@@ -169,8 +215,8 @@ class BookingController extends Controller
             ]);
         }
 
-        if ($overlapping->exists()) {
-            throw ValidationException::withMessages(['start_at' => 'Площадка уже занята на это время']);
+        if ($court->hasScheduleConflict($start, $end, $ignoreId)) {
+            throw ValidationException::withMessages([$conflictField => 'Площадка уже занята на это время']);
         }
     }
 
