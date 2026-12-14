@@ -66,6 +66,8 @@ class CourtController extends Controller
             'capacity_placeholder' => 'prohibited',
             'max_players' => 'required|integer|min:2|max:30',
             'price_per_hour' => 'required|numeric|min:0',
+            'balls_stock' => 'sometimes|required|integer|min:0|max:1000',
+            'ball_price' => 'sometimes|required|numeric|min:0|max:99999999.99|decimal:0,2',
         ]);
         // у checkbox в форме значение приходит только если он отмечен, поэтому boolean()
         $data['is_active'] = $request->boolean('is_active');

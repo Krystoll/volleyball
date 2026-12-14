@@ -59,6 +59,8 @@
             margin: 0;
             padding-left: 20px;
         }
+        .table-responsive { overflow-x: auto; }
+        .form-control, .form-select { box-sizing: border-box; max-width: 100%; }
         button {
             padding: 4px 10px;
             font-size: 14px;
@@ -92,6 +94,7 @@
     <a href="{{ route('tournaments.index') }}">Турниры</a>
 
     @auth
+        <a href="{{ route('open-games.index') }}">Открытые игры</a>
         <a href="{{ route('bookings.index') }}">Бронирования</a>
         <a href="{{ route('bookings.create') }}">Забронировать</a>
         @if(auth()->user()->hasRole('admin', 'manager'))

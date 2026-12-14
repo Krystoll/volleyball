@@ -8,7 +8,7 @@ class Booking extends Model
 {
     protected $fillable = [
         'user_id', 'court_id', 'start_at', 'end_at',
-        'players_count', 'status', 'comment', 'total_price',
+        'players_count', 'status', 'comment', 'total_price', 'balls_count', 'ball_unit_price',
         'referee_status', 'referee_name',
     ];
 
@@ -16,6 +16,8 @@ class Booking extends Model
         'start_at' => 'datetime',
         'end_at' => 'datetime',
         'total_price' => 'decimal:2',
+        'balls_count' => 'integer',
+        'ball_unit_price' => 'decimal:2',
     ];
 
     public const STATUSES = [
@@ -29,6 +31,17 @@ class Booking extends Model
         'assigned' => 'Судья назначен',
         'unavailable' => 'Судья недоступен',
     ];
+
+    public function participants()
+    {
+        return $this->belongsToMany(User::class, 'booking_participants');
+    }
+
+    public function closeRecruitment(): void
+    {
+        $this->participants()->detach();
+        $this->open_places = 0;
+    }
 
     public function user()
     {

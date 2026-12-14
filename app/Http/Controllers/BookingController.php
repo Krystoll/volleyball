@@ -70,10 +70,14 @@ class BookingController extends Controller
 
         DB::transaction(function () use ($request, $booking, $data) {
             $booking = Booking::lockForUpdate()->findOrFail($booking->id);
-            $booking->fill($this->withPrice($data, $booking->id));
+            $booking->fill($this->withPrice($data, $booking));
 
             if (auth()->user()->role === 'client' && $booking->isDirty()) {
                 $booking->status = 'pending';
+            }
+
+            if ($booking->isDirty(['court_id', 'start_at', 'end_at', 'players_count'])) {
+                $booking->closeRecruitment();
             }
 
             if (! $request->boolean('needs_referee', $booking->referee_status !== null)) {
@@ -110,12 +114,13 @@ class BookingController extends Controller
 
             if ($booking->status === 'cancelled' && $data['status'] !== 'cancelled') {
                 $court = Court::lockForUpdate()->findOrFail($booking->court_id);
-                if ($court->hasScheduleConflict($booking->start_at, $booking->end_at, $booking->id)) {
-                    throw ValidationException::withMessages(['status' => 'Площадка уже занята на это время']);
-                }
+                $this->checkSlot($court, $booking->start_at, $booking->end_at, $booking->balls_count, $booking->id, 'status');
             }
 
-            $booking->update($data);
+            if ($data['status'] === 'cancelled') {
+                $booking->closeRecruitment();
+            }
+            $booking->fill($data)->save();
         }, 3);
 
         return back()->with('success', 'Статус изменён');
@@ -153,6 +158,7 @@ class BookingController extends Controller
             'start_at' => 'required|date|after:now',          // только будущее время
             'end_at' => 'required|date|after:start_at',       // конец позже начала
             'players_count' => 'required|integer|min:2',
+            'balls_count' => 'sometimes|required|integer|min:0|max:1000',
             'comment' => 'nullable|string|max:500',
             'needs_referee' => 'sometimes|boolean',
         ]);
@@ -161,7 +167,7 @@ class BookingController extends Controller
         return $data;
     }
 
-    private function withPrice(array $data, ?int $ignoreBookingId = null): array
+    private function withPrice(array $data, ?Booking $current = null): array
     {
         // Брони и матчи блокируют одну и ту же площадку до сохранения.
         $court = Court::lockForUpdate()->findOrFail($data['court_id']);
@@ -180,15 +186,38 @@ class BookingController extends Controller
             ]);
         }
 
-        // 3. Проверка: не занято ли это время?
-        if ($court->hasScheduleConflict($start, $end, $ignoreBookingId)) {
-            throw ValidationException::withMessages(['start_at' => 'Площадка уже занята на это время']);
+        $ballsCount = (int) ($data['balls_count'] ?? $current?->balls_count ?? 0);
+        $this->checkSlot($court, $start, $end, $ballsCount, $current?->id);
+
+        $useSavedBallPrice = $current && $current->court_id === $court->id && $current->balls_count > 0;
+        $ballPrice = $useSavedBallPrice ? $current->ball_unit_price : $court->ball_price;
+        $data['balls_count'] = $ballsCount;
+        $data['ball_unit_price'] = $ballsCount ? $ballPrice : 0;
+
+        $courtTotal = round($start->diffInMinutes($end) / 60 * $court->price_per_hour, 2);
+        $data['total_price'] = round($courtTotal + $ballsCount * $ballPrice, 2);
+
+        if ($data['total_price'] > 99999999.99) {
+            throw ValidationException::withMessages(['end_at' => 'Итоговая стоимость превышает допустимую сумму.']);
         }
 
-        // 4. Считаем итоговую цену (минуты переводим в часы и умножаем на цену)
-        $data['total_price'] = round($start->diffInMinutes($end) / 60 * $court->price_per_hour, 2);
-
         return $data;
+    }
+
+    private function checkSlot(Court $court, Carbon $start, Carbon $end, int $ballsCount, ?int $ignoreId, string $conflictField = 'start_at'): void
+    {
+        $overlapping = Booking::overlapping($court->id, $start, $end, $ignoreId);
+        $availableBalls = max(0, $court->balls_stock - (clone $overlapping)->sum('balls_count'));
+
+        if ($ballsCount > $availableBalls) {
+            throw ValidationException::withMessages([
+                'balls_count' => "Доступно мячей на это время: {$availableBalls}.",
+            ]);
+        }
+
+        if ($court->hasScheduleConflict($start, $end, $ignoreId)) {
+            throw ValidationException::withMessages([$conflictField => 'Площадка уже занята на это время']);
+        }
     }
 
     // Защита: клиент может трогать только свои брони
