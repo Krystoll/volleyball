@@ -89,6 +89,7 @@
 
 <nav>
     <a href="{{ route('home') }}">VolleyBooking</a>
+    <a href="{{ route('tournaments.index') }}">Турниры</a>
 
     @auth
         <a href="{{ route('bookings.index') }}">Бронирования</a>

@@ -4,10 +4,13 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CourtController;
 use App\Http\Controllers\CourtTypeController;
+use App\Http\Controllers\TournamentController;
+use App\Http\Controllers\TournamentMatchController;
 use Illuminate\Support\Facades\Route;
 
 // Публичная главная: каталог площадок
 Route::get('/', [CourtController::class, 'catalog'])->name('home');
+Route::get('/tournaments', [TournamentController::class, 'index'])->name('tournaments.index');
 
 // Только для гостей (вошедших перенаправит на главную)
 Route::middleware('guest')->group(function () {
@@ -31,13 +34,25 @@ Route::middleware('auth')->group(function () {
     Route::patch('/bookings/{booking}/referee', [BookingController::class, 'updateReferee'])
         ->middleware('role:admin,manager')
         ->name('bookings.referee');
+
+    Route::post('/tournaments/{tournament}/teams', [TournamentController::class, 'registerTeam'])->name('tournaments.teams.store');
 });
 
 // manager и admin: создавать и редактировать (без удаления)
 Route::middleware(['auth', 'role:admin,manager'])->group(function () {
+    Route::get('/tournaments/create', [TournamentController::class, 'create'])->name('tournaments.create');
+    Route::post('/tournaments', [TournamentController::class, 'store'])->name('tournaments.store');
+    Route::patch('/tournaments/{tournament}/registration', [TournamentController::class, 'closeRegistration'])->name('tournaments.registration.close');
+    Route::post('/tournaments/{tournament}/matches', [TournamentMatchController::class, 'store'])->name('tournaments.matches.store');
+    Route::patch('/tournaments/{tournament}/matches/{match}/score', [TournamentMatchController::class, 'updateScore'])
+        ->scopeBindings()
+        ->name('tournaments.matches.score');
+
     Route::resource('types', CourtTypeController::class)->except(['show', 'destroy']);
     Route::resource('courts', CourtController::class)->except(['show', 'destroy']);
 });
+
+Route::get('/tournaments/{tournament}', [TournamentController::class, 'show'])->name('tournaments.show');
 
 // только admin: удаление
 Route::middleware(['auth', 'role:admin'])->group(function () {

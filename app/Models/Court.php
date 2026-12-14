@@ -22,4 +22,10 @@ class Court extends Model
     {
         return $this->hasMany(Booking::class);
     }
+
+    public function hasScheduleConflict(\DateTimeInterface $start, \DateTimeInterface $end, ?int $ignoreBookingId = null): bool
+    {
+        return Booking::overlapping($this->id, $start, $end, $ignoreBookingId)->exists()
+            || TournamentMatch::where('court_id', $this->id)->overlapping($start, $end)->exists();
+    }
 }
