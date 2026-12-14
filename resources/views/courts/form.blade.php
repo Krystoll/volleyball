@@ -26,6 +26,18 @@
                @checked(old('is_active', $court->exists ? $court->is_active : true))>
         <label class="form-check-label">Активна</label>
     </div>
+    <div class="mb-3">
+        <label for="balls_stock">Количество мячей</label>
+        <input id="balls_stock" type="number" name="balls_stock" min="0" max="1000" required
+               value="{{ old('balls_stock', $court->balls_stock ?? 0) }}" class="form-control">
+    </div>
+
+    <div class="mb-3">
+        <label for="ball_price">Цена за мяч на одну бронь, ₽</label>
+        <input id="ball_price" type="number" name="ball_price" min="0" max="99999999.99" step="0.01" required
+               value="{{ old('ball_price', $court->ball_price ?? 0) }}" class="form-control">
+    </div>
+
     <button class="btn btn-success">Сохранить</button>
 </form>
 @endsection

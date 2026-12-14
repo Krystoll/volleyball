@@ -8,7 +8,7 @@ class Booking extends Model
 {
     protected $fillable = [
         'user_id', 'court_id', 'start_at', 'end_at',
-        'players_count', 'status', 'comment', 'total_price',
+        'players_count', 'status', 'comment', 'total_price', 'balls_count', 'ball_unit_price',
     ];
 
     protected $casts = [
@@ -21,6 +21,17 @@ class Booking extends Model
         'confirmed' => 'Подтверждено',
         'cancelled' => 'Отменено',
     ];
+
+    public function participants()
+    {
+        return $this->belongsToMany(User::class, 'booking_participants');
+    }
+
+    public function closeRecruitment(): void
+    {
+        $this->participants()->detach();
+        $this->open_places = 0;
+    }
 
     public function user()
     {

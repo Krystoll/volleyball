@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CourtController;
 use App\Http\Controllers\CourtTypeController;
+use App\Http\Controllers\OpenGameController;
 use Illuminate\Support\Facades\Route;
 
 // Публичная главная: каталог площадок
@@ -19,6 +20,11 @@ Route::middleware('guest')->group(function () {
 
 // Только для вошедших
 Route::middleware('auth')->group(function () {
+    Route::get('/open-games', [OpenGameController::class, 'index'])->name('open-games.index');
+    Route::put('/bookings/{booking}/recruitment', [OpenGameController::class, 'open'])->name('open-games.open');
+    Route::post('/open-games/{booking}/participants', [OpenGameController::class, 'join'])->name('open-games.join');
+    Route::delete('/open-games/{booking}/participants', [OpenGameController::class, 'leave'])->name('open-games.leave');
+
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     // resource создаёт 7 маршрутов CRUD; except('show') убирает ненужный
