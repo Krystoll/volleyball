@@ -27,6 +27,10 @@ Route::middleware('auth')->group(function () {
     Route::patch('/bookings/{booking}/status', [BookingController::class, 'updateStatus'])
         ->middleware('role:admin,manager')
         ->name('bookings.status');
+
+    Route::patch('/bookings/{booking}/referee', [BookingController::class, 'updateReferee'])
+        ->middleware('role:admin,manager')
+        ->name('bookings.referee');
 });
 
 // manager и admin: создавать и редактировать (без удаления)

@@ -33,6 +33,13 @@
     <div class="mb-3"><label>Комментарий</label>
         <textarea name="comment" class="form-control">{{ old('comment', $editing ? $booking->comment : '') }}</textarea></div>
 
+    <div class="form-check mb-3">
+        <input type="hidden" name="needs_referee" value="0">
+        <input type="checkbox" name="needs_referee" value="1" id="needs-referee" class="form-check-input"
+               @checked(old('needs_referee', $editing && $booking->referee_status !== null))>
+        <label for="needs-referee" class="form-check-label">Нужен судья</label>
+    </div>
+
     <button class="btn btn-success">Отправить заявку</button>
 </form>
 @endsection

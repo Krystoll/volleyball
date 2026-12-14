@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Court;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class BookingController extends Controller
@@ -37,7 +39,10 @@ class BookingController extends Controller
     {
         $data = $this->validatedData($request);
 
-        Booking::create($data + ['user_id' => auth()->id()]);
+        Booking::create($data + [
+            'user_id' => auth()->id(),
+            'referee_status' => $request->boolean('needs_referee') ? 'pending' : null,
+        ]);
 
         return redirect()->route('bookings.index')->with('success', 'Заявка отправлена, ждите подтверждения');
     }
@@ -59,14 +64,24 @@ class BookingController extends Controller
     {
         $this->authorizeBooking($booking);
 
-        $data = $this->validatedData($request, $booking);
+        DB::transaction(function () use ($request, $booking) {
+            $booking = Booking::lockForUpdate()->findOrFail($booking->id);
+            $booking->fill($this->validatedData($request, $booking));
 
-        // Если клиент поменял бронь, она снова требует подтверждения
-        if (auth()->user()->role === 'client') {
-            $data['status'] = 'pending';
-        }
+            if (auth()->user()->role === 'client' && $booking->isDirty()) {
+                $booking->status = 'pending';
+            }
 
-        $booking->update($data);
+            if (! $request->boolean('needs_referee', $booking->referee_status !== null)) {
+                $booking->referee_status = null;
+                $booking->referee_name = null;
+            } elseif ($booking->referee_status === null || $booking->isDirty(['court_id', 'start_at', 'end_at'])) {
+                $booking->referee_status = 'pending';
+                $booking->referee_name = null;
+            }
+
+            $booking->save();
+        }, 3);
 
         return redirect()->route('bookings.index')->with('success', 'Бронирование обновлено');
     }
@@ -91,6 +106,31 @@ class BookingController extends Controller
         return back()->with('success', 'Статус изменён');
     }
 
+    public function updateReferee(Request $request, Booking $booking): RedirectResponse
+    {
+        $data = $request->validate([
+            'referee_status' => 'required|in:assigned,unavailable',
+            'referee_name' => 'required_if:referee_status,assigned|nullable|string|max:255',
+        ], [
+            'referee_name.required_if' => 'Укажите имя назначенного судьи.',
+        ]);
+
+        DB::transaction(function () use ($booking, $data) {
+            $booking = Booking::lockForUpdate()->findOrFail($booking->id);
+
+            if ($booking->referee_status === null) {
+                throw ValidationException::withMessages(['referee_status' => 'Для этой брони судья не запрошен.']);
+            }
+
+            $booking->update([
+                'referee_status' => $data['referee_status'],
+                'referee_name' => $data['referee_status'] === 'assigned' ? $data['referee_name'] : null,
+            ]);
+        }, 3);
+
+        return back()->with('success', 'Статус заявки на судью изменён');
+    }
+
     // ==========================================
     // ВСЯ ЛОГИКА ПРОВЕРКИ (вызывается из store и update)
     // ==========================================
@@ -102,14 +142,16 @@ class BookingController extends Controller
             'end_at' => 'required|date|after:start_at',       // конец позже начала
             'players_count' => 'required|integer|min:2',
             'comment' => 'nullable|string|max:500',
+            'needs_referee' => 'sometimes|boolean',
         ]);
+        unset($data['needs_referee']);
 
         $court = Court::findOrFail($data['court_id']);
         $start = Carbon::parse($data['start_at']);
         $end = Carbon::parse($data['end_at']);
 
         // 1. Проверка: площадка активна?
-        if (!$court->is_active) {
+        if (! $court->is_active) {
             throw ValidationException::withMessages(['court_id' => 'Эта площадка сейчас недоступна']);
         }
 
